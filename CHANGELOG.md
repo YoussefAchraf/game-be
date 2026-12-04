@@ -9,10 +9,45 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
+### Added
+- In-app assistant (020): GET /v1/assistant and POST /v1/assistant/chat. Answers about Neptune only, with function
+  calling over verified spots, spot forecasts and the caller's own sessions; deterministic guard for code and
+  injection requests; anonymous callers get public data only; per-IP limits; new error code ASSISTANT_UNAVAILABLE.
+
+## [0.3.1] - 2026-12-04
+
+### Fixed
+- Spot seed (004): one INSERT ... ON CONFLICT DO NOTHING instead of 42 upserts in a transaction, which exceeded the 5 s transaction timeout against Neon (P2028).
+
+## [0.3.0] - 2026-12-03
+
+### Added
+- Account endpoints (003): register, email verification (resend + confirm, signs in), password reset (request + confirm, revokes sessions), profile update, password change; per-IP and per-email rate limits; no user enumeration.
+- Spots catalog (004): spots table, GET /v1/spots (bbox, accent-insensitive q) and GET /v1/spots/{id}; 42 curated FR/ES/PT/GB spots (`npm run db:seed-spots`, idempotent).
+- Spot forecast (005): GET /v1/spots/{id}/forecast from Open-Meteo marine + weather (5 s timeout), spot_forecasts cache refreshed lazily after 3 h, stale fallback, 503 FORECAST_UNAVAILABLE.
+- Surf sessions API (006): POST /v1/surf-sessions, GET /v1/surf-sessions/mine (keyset), GET and PATCH /v1/surf-sessions/{id}; spot-local times converted to UTC (DST-safe), duration derived, forecast copied at creation, moderation flag rule.
+- Basic CSV export (008): GET /v1/admin/exports/surf-sessions.csv (super admin), streamed, pseudonymized, hour-rounded times, formula-injection guard, export_audits row.
+
+### Removed
+- Hello demo slice (004): routes, use cases, docs and the greetings table (migration drop_greetings).
+
+## [0.2.0] - 2026-12-03
+
+### Added
+- Account foundations, part 1 (003): no HTTP route yet - email_tokens table (hashed, single-use verify/reset tokens), account use cases (register, email verification, password reset, profile, change password), SMTP account mailer (nodemailer; Mailpit locally, Brevo in production) with fr/en templates, mail settings (APP_BASE_URL, SMTP_*, MAIL_FROM).
+
+## [0.1.0] - 2026-12-03
+
+### Added
+- Authentication (002): POST /v1/auth/login, /refresh, /logout and GET /v1/auth/whoami per contracts/openapi/auth.yaml 2.0.0 - httpOnly cookie sessions, 15-min JWT access token, rotating refresh tokens stored as SHA-256 hashes in Postgres (refresh_tokens) with reuse detection, global double-submit CSRF, in-memory rate limits (global 300 / 15 min, login 10 failed / 15 min), no user enumeration; `npm run db:seed-dev` local accounts (one per role + one unverified, refuses production). User reshaped per ADR 0007 (displayName, platformRole, email verification, sport, region).
+
 ### Security
 - Security hardening: GitHub Actions pinned to commit SHAs; README table escaping fixed (CodeQL); SECURITY.md; squash merges into dev. effect 3.22.5 + minimatch 11 overrides; typecheck generates the Prisma client first (fresh clones).
 
 ### Changed
+- Rebranded to Neptune (package `neptune-be`, README); production runs without the hello demo routes and demo seed (`demo_mode = false` in tf-render) - the hello slice stays in the code as the reference shape until task 004 (001).
 - Hello template, write path: POST /v1/hello stores a Greeting (new greetings table, migration add_greetings) and answers "hello <name>"; GET /v1/hello also lists recent greetings.
 - README: generated "Latest changes" section from this CHANGELOG.
 - Self-configuring container: docker/entrypoint.sh runs `prisma migrate deploy` before the server (MIGRATE_ON_START); SEED_DEMO_DATA=true seeds the demo users at boot; `prisma` CLI moved to dependencies; production wiring shared by server and scripts (modules/productionDependencies.ts).
@@ -20,6 +55,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `npm test` runs unit + e2e without a database; `npm run test:integration` (real Postgres) also runs in CI. `db:seed-admin` replaced by `db:seed`.
 
 ### Fixed
+- Prisma client generated with extensionless imports (`importFileExtension = ""`): `npm run dev`, `db:seed` and every ts-node script failed with "Cannot find module ./internal/class.js" (002).
 - Pilot task 001: lint allowed no composition-root file -> file import (server.ts -> app.ts); CI test job now applies Prisma migrations before tests; compose host ports configurable (POSTGRES_HOST_PORT / REDIS_HOST_PORT); env/errorHandler/PinoLogger headers aligned with docs/configuration.md and the installed packages.
 - First real CI run (pilot project): Trivy action tag v0.36.0; Dependabot targets dev and ignores Node majors; Docker install step failed on the prepare hook (git-hooks.mjs now copied into the image).
 - Lockfiles written on Windows broke npm ci on Linux CI: new `npm run lock:sync` (Linux lockfile via Docker, then npm ci); the pre-push hook checks the lockfile with the CI npm (10.9.8) on every push.

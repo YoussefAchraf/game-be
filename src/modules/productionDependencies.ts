@@ -10,14 +10,27 @@ import type { ISharedDependencies } from './types';
 import type { IAppConfig } from '../config/env';
 import type { IDatabase } from '../infrastructure/database/prismaClient';
 import { createDatabase } from '../infrastructure/database/prismaClient';
-import { PgGreetingReadRepository } from '../infrastructure/repositories/PgGreetingReadRepository';
-import { PgGreetingRepository } from '../infrastructure/repositories/PgGreetingRepository';
+import { PgEmailTokenRepository } from '../infrastructure/repositories/PgEmailTokenRepository';
+import { PgExportRepository } from '../infrastructure/repositories/PgExportRepository';
+import { PgRefreshTokenRepository } from '../infrastructure/repositories/PgRefreshTokenRepository';
+import { PgSpotForecastRepository } from '../infrastructure/repositories/PgSpotForecastRepository';
+import { PgSpotReadRepository } from '../infrastructure/repositories/PgSpotReadRepository';
+import { PgSurfSessionRepository } from '../infrastructure/repositories/PgSurfSessionRepository';
 import { PgUserReadRepository } from '../infrastructure/repositories/PgUserReadRepository';
 import { PgUserRepository } from '../infrastructure/repositories/PgUserRepository';
 import { BcryptPasswordHasher } from '../infrastructure/security/BcryptPasswordHasher';
+import { CryptoSecureTokenGenerator } from '../infrastructure/security/CryptoSecureTokenGenerator';
+import { JwtAccessTokenService } from '../infrastructure/security/JwtAccessTokenService';
 import { CryptoIdGenerator } from '../infrastructure/services/CryptoIdGenerator';
+import { GenerativeLanguageAssistantModel } from '../infrastructure/services/GenerativeLanguageAssistantModel';
+import { LogOnlyAccountMailer } from '../infrastructure/services/LogOnlyAccountMailer';
+import { OpenMeteoForecastProvider } from '../infrastructure/services/OpenMeteoForecastProvider';
 import { PinoLogger } from '../infrastructure/services/PinoLogger';
+import { SmtpAccountMailer } from '../infrastructure/services/SmtpAccountMailer';
 import { SystemClock } from '../infrastructure/services/SystemClock';
+
+
+
 
 export interface IProductionDependencies {
   deps: ISharedDependencies;
@@ -26,16 +39,35 @@ export interface IProductionDependencies {
 
 export function createProductionDependencies(config: IAppConfig): IProductionDependencies {
   const database = createDatabase(config.databaseUrl);
+  const logger = new PinoLogger({ level: config.logLevel });
   const deps: ISharedDependencies = {
-    logger: new PinoLogger({ level: config.logLevel }),
+    logger,
+    forecastProvider: new OpenMeteoForecastProvider(config.forecast.weatherBaseUrl, config.forecast.marineBaseUrl),
+    assistantModel: config.assistant
+      ? new GenerativeLanguageAssistantModel(config.assistant.apiKey, config.assistant.model, config.assistant.baseUrl)
+      : null,
+    accountMailer: config.mail.smtp
+      ? new SmtpAccountMailer(config.mail.smtp, config.mail.from, config.mail.appBaseUrl)
+      : new LogOnlyAccountMailer(logger),
     clock: new SystemClock(),
     ids: new CryptoIdGenerator(),
     hasher: new BcryptPasswordHasher(),
+    accessTokens: new JwtAccessTokenService(config.auth.accessTokenSecret, config.auth.accessTokenTtlSeconds),
+    secureTokens: new CryptoSecureTokenGenerator(),
+    authSettings: {
+      refreshTokenTtlMs: config.auth.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
+      refreshCookiePath: config.auth.refreshCookiePath,
+      cookieSecure: config.auth.cookieSecure,
+    },
     repositories: {
+      exports: new PgExportRepository(database.prisma),
+      surfSessions: new PgSurfSessionRepository(database.prisma),
+      spotForecasts: new PgSpotForecastRepository(database.prisma),
+      spotReads: new PgSpotReadRepository(database.prisma),
       users: new PgUserRepository(database.prisma),
       userReads: new PgUserReadRepository(database.prisma),
-      greetings: new PgGreetingRepository(database.prisma),
-      greetingReads: new PgGreetingReadRepository(database.prisma),
+      emailTokens: new PgEmailTokenRepository(database.prisma),
+      refreshTokens: new PgRefreshTokenRepository(database.prisma),
     },
     probes: [database.probe],
   };

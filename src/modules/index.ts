@@ -3,12 +3,22 @@
  * ROLE     The feature registry: the ordered list of modules app.ts mounts under /v1.
  * RULES    One line per feature. Optional/demo features are switched by config here, never inside app.ts.
  */
-import { createHelloModule } from './helloModule';
+import { createAccountModule } from './accountModule';
+import { createAssistantModule } from './assistantModule';
+import { createAuthModule } from './authModule';
+import { createExportModule } from './exportModule';
+import { createSpotModule } from './spotModule';
+import { createSurfSessionModule } from './surfSessionModule';
 import type { FeatureModuleFactory } from './types';
 
-export function featureModules(options: { demoRoutes: boolean }): FeatureModuleFactory[] {
+export function featureModules(): FeatureModuleFactory[] {
   return [
-    ...(options.demoRoutes ? [createHelloModule] : []),
+    createAuthModule,
+    createAccountModule,
+    createSpotModule,
+    createExportModule,
+    createSurfSessionModule,
+    createAssistantModule,
     // createProjectsModule,   <- one line per real feature
   ];
 }
