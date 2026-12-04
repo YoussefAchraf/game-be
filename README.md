@@ -1,7 +1,8 @@
-# et-be
+# Neptune - backend (et-be)
 
-**Production-grade REST API built on Express 5 and TypeScript, following Clean Architecture,
-backed by PostgreSQL 16 (Prisma 7) and Redis 7.**
+**Neptune API: surf spots and forecasts, the surf session logbook and anonymized water-quality data.
+Production-grade REST API built on Express 5 and TypeScript, following Clean Architecture,
+backed by PostgreSQL 16 (Prisma 7). Runs on free hosting (Render + Neon), without Redis (ADR 0008).**
 
 ![Node](https://img.shields.io/badge/node-22.x-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/typescript-5.9-3178C6?logo=typescript&logoColor=white)
@@ -51,8 +52,8 @@ et-be is the backend of the fs-reustemp full-stack workspace. It exposes a versi
 
 | Feature | Status | Since | Summary | Endpoints |
 |---|---|---|---|---|
-| [Hello (boilerplate demo)](docs/features/hello.md) | released | - | Hello template - POST a name (stored in Postgres, answers "hello <name>"), GET recent greetings and seeded users. | `GET /v1/hello`<br>`POST /v1/hello` |
-| [Authentication](docs/features/auth.md) | planned | - | Email + password sign-in with httpOnly cookie sessions, rotating refresh tokens, reuse detection and double-submit CSRF. | `POST /v1/auth/login`<br>`POST /v1/auth/refresh`<br>`POST /v1/auth/logout`<br>`GET /v1/auth/whoami` |
+| [Authentication](docs/features/auth.md) | released | 0.1.0 | Email + password sign-in with httpOnly cookie sessions, rotating refresh tokens stored hashed in Postgres, reuse detection and double-submit CSRF. | `POST /v1/auth/login`<br>`POST /v1/auth/refresh`<br>`POST /v1/auth/logout`<br>`GET /v1/auth/whoami` |
+| [In-app assistant](docs/features/assistant.md) | released | 0.4.0 | Chat assistant limited to Neptune - spots, forecasts, the caller's own sessions and product facts - with function calling and guardrails. | `GET /v1/assistant`<br>`POST /v1/assistant/chat` |
 
 <!-- AUTO-GENERATED:FEATURES:END -->
 
@@ -65,8 +66,19 @@ Feature pages: [docs/features/](docs/features/). Release history: [CHANGELOG.md]
 
 | Method | Path | Summary | Auth | Operation |
 |---|---|---|---|---|
-| GET | `/v1/hello` | Boilerplate demo: greeting plus the most recent users read from the database | public | `showHello` |
-| POST | `/v1/hello` | Boilerplate demo: store a greeting for the given name and answer "hello <name>" | public | `createHello` |
+| PATCH | `/v1/account` | Update the caller's profile | accessCookie | `updateProfile` |
+| POST | `/v1/account/email-verification` | Send a new verification link | public | `resendEmailVerification` |
+| POST | `/v1/account/email-verification/confirm` | Verify the email address and sign in | public | `confirmEmailVerification` |
+| PUT | `/v1/account/password` | Change the caller's password | accessCookie | `changePassword` |
+| POST | `/v1/account/password-reset` | Send a password reset link | public | `requestPasswordReset` |
+| POST | `/v1/account/password-reset/confirm` | Set a new password with a reset token | public | `confirmPasswordReset` |
+| POST | `/v1/account/register` | Create an account and send the verification email | public | `register` |
+| GET | `/v1/assistant` | Is the assistant switched on | public | `getAssistantStatus` |
+| POST | `/v1/assistant/chat` | One assistant answer about Neptune | public | `askAssistant` |
+| POST | `/v1/auth/login` | Sign in with email and password | public | `login` |
+| POST | `/v1/auth/logout` | Revoke the current session and clear auth cookies | public | `logout` |
+| POST | `/v1/auth/refresh` | Rotate the refresh token and issue a new access token | refreshCookie | `refreshSession` |
+| GET | `/v1/auth/whoami` | Return the authenticated user (session bootstrap) | accessCookie | `whoami` |
 
 <!-- AUTO-GENERATED:API:END -->
 
@@ -79,27 +91,10 @@ lists use cursor pagination `{ "items": [], "nextCursor": string | null }`.
 <!-- AUTO-GENERATED:CHANGES:START -->
 <!-- Do not edit by hand: written by `npm run docs:readme` from docs/. -->
 
-**Unreleased (merged into dev)**
+**0.4.0 - 2026-12-04**
 
-_Security_
-- Security hardening: GitHub Actions pinned to commit SHAs; README table escaping fixed (CodeQL); SECURITY.md; squash merges into dev. effect 3.22.5 + minimatch 11 overrides; typecheck generates the Prisma client first (fresh clones).
-_Changed_
-- Hello template, write path: POST /v1/hello stores a Greeting (new greetings table, migration add_greetings) and answers "hello <name>"; GET /v1/hello also lists recent greetings.
-- README: generated "Latest changes" section from this CHANGELOG.
-- Self-configuring container: docker/entrypoint.sh runs `prisma migrate deploy` before the server (MIGRATE_ON_START); SEED_DEMO_DATA=true seeds the demo users at boot; `prisma` CLI moved to dependencies; production wiring shared by server and scripts (modules/productionDependencies.ts).
-- src/ placeholders replaced by a working boilerplate slice: GET /v1/hello returns a greeting plus users read from Postgres (User table, init migration, `npm run db:seed` through CreateUserUseCase). Shows Clean Architecture, SOLID and pragmatic CQRS (commands/ + queries/, write and read ports and repositories) in every layer; folder-by-folder guide in docs/architecture.md.
-- `npm test` runs unit + e2e without a database; `npm run test:integration` (real Postgres) also runs in CI. `db:seed-admin` replaced by `db:seed`.
-_Fixed_
-- Pilot task 001: lint allowed no composition-root file -> file import (server.ts -> app.ts); CI test job now applies Prisma migrations before tests; compose host ports configurable (POSTGRES_HOST_PORT / REDIS_HOST_PORT); env/errorHandler/PinoLogger headers aligned with docs/configuration.md and the installed packages.
-- First real CI run (pilot project): Trivy action tag v0.36.0; Dependabot targets dev and ignores Node majors; Docker install step failed on the prepare hook (git-hooks.mjs now copied into the image).
-- Lockfiles written on Windows broke npm ci on Linux CI: new `npm run lock:sync` (Linux lockfile via Docker, then npm ci); the pre-push hook checks the lockfile with the CI npm (10.9.8) on every push.
-- Own .gitattributes (LF everywhere; CHANGELOG union merge) - Windows checkouts no longer rewrite every line.
-- ESLint boundaries: single files classified with file descriptors (plugin 7); no-console enforced in src/; stricter ts-comment rule.
-- Node engine floor 22.22.2 (dev dependencies require it).
 _Added_
-- Git hooks installed by npm install (commit format, no AI attribution, no secrets/.env/BOM, branch naming, CHANGELOG line, lockfile sync, up to date with dev, local pipeline before push) and a unified policy check (no file-wide lint disables, no .only/.skip tests, no BOM).
-- CI: verify on every push to dev (on-dev-push.yml); policy job.
-- Template baseline: Clean Architecture skeleton with documented placeholders for the auth reference slice,
+- In-app assistant (020): GET /v1/assistant and POST /v1/assistant/chat. Answers about Neptune only, with function
 
 <!-- AUTO-GENERATED:CHANGES:END -->
 

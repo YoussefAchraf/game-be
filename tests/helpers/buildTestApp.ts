@@ -4,24 +4,35 @@
  * adapters at the edge are swapped. Returns the doubles so tests can arrange data and simulate outages.
  */
 import type { Express } from 'express';
-import { InMemoryGreetingStore } from './inMemoryGreetingStore';
+import { FakeAccountMailer } from './fakeAccountMailer';
+import { InMemoryEmailTokenStore } from './inMemoryEmailTokenStore';
+import { InMemoryRefreshTokenStore } from './inMemoryRefreshTokenStore';
 import { InMemoryUserStore } from './inMemoryUserStore';
 import { FixedClock, SequenceIds, SwitchProbe, fakeHasher, silentLogger } from './testDoubles';
 import { buildApp } from '../../src/app';
+import type { IAssistantModel } from '../../src/domain/interfaces/IAssistantModel';
+import { CryptoSecureTokenGenerator } from '../../src/infrastructure/security/CryptoSecureTokenGenerator';
+import { JwtAccessTokenService } from '../../src/infrastructure/security/JwtAccessTokenService';
 import type { ISharedDependencies } from '../../src/modules/types';
+
+export const TEST_JWT_SECRET = 'test-only-access-secret-0123456789abcdef';
 
 export interface ITestApp {
   app: Express;
   deps: ISharedDependencies;
   store: InMemoryUserStore;
-  greetings: InMemoryGreetingStore;
+  refreshTokens: InMemoryRefreshTokenStore;
+  emailTokens: InMemoryEmailTokenStore;
+  accountMailer: FakeAccountMailer;
   clock: FixedClock;
   probe: SwitchProbe;
 }
 
-export function buildTestApp(options: { demoRoutes?: boolean } = {}): ITestApp {
+export function buildTestApp(options: { assistantModel?: IAssistantModel } = {}): ITestApp {
   const store = new InMemoryUserStore();
-  const greetings = new InMemoryGreetingStore();
+  const refreshTokens = new InMemoryRefreshTokenStore();
+  const emailTokens = new InMemoryEmailTokenStore();
+  const accountMailer = new FakeAccountMailer();
   const clock = new FixedClock();
   const probe = new SwitchProbe('postgres');
   const deps: ISharedDependencies = {
@@ -29,13 +40,20 @@ export function buildTestApp(options: { demoRoutes?: boolean } = {}): ITestApp {
     clock,
     ids: new SequenceIds(),
     hasher: fakeHasher,
-    repositories: { users: store, userReads: store, greetings, greetingReads: greetings },
+    // Real adapters: the JWT service and the token generator are pure (no I/O), so e2e tests sign and verify real tokens.
+    accessTokens: new JwtAccessTokenService(TEST_JWT_SECRET, 900),
+    secureTokens: new CryptoSecureTokenGenerator(),
+    authSettings: { refreshTokenTtlMs: 30 * 24 * 60 * 60 * 1000, refreshCookiePath: '/v1/auth', cookieSecure: false },
+    accountMailer,
+    forecastProvider: { fetch: async () => [] },
+    assistantModel: options.assistantModel ?? null,
+    repositories: { exports: { batch: async () => [], audit: async () => {} }, surfSessions: { create: async () => {}, updateOwned: async () => false, findOwned: async () => null, listOwned: async () => [] }, spotForecasts: { findBySpotId: async () => null, save: async () => {} }, spotReads: { listVerified: async () => [], findVerifiedById: async () => null }, users: store, userReads: store, refreshTokens, emailTokens },
     probes: [probe],
   };
   const app = buildApp(deps, {
     corsOrigins: ['http://localhost:3000'],
     requestBodyLimit: '100kb',
-    demoRoutes: options.demoRoutes ?? true,
+    trustProxy: false,
   });
-  return { app, deps, store, greetings, clock, probe };
+  return { app, deps, store, refreshTokens, emailTokens, accountMailer, clock, probe };
 }

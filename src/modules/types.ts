@@ -9,21 +9,45 @@
  *          request-scoped state here.
  */
 import type { Router } from 'express';
+import type { IAccessTokenService } from '../domain/interfaces/IAccessTokenService';
+import type { IAccountMailer } from '../domain/interfaces/IAccountMailer';
+import type { IAssistantModel } from '../domain/interfaces/IAssistantModel';
 import type { IClock } from '../domain/interfaces/IClock';
-import type { IGreetingReadRepository } from '../domain/interfaces/IGreetingReadRepository';
-import type { IGreetingRepository } from '../domain/interfaces/IGreetingRepository';
+import type { IEmailTokenRepository } from '../domain/interfaces/IEmailTokenRepository';
+import type { IExportRepository } from '../domain/interfaces/IExportRepository';
+import type { IForecastProvider } from '../domain/interfaces/IForecastProvider';
 import type { IIdGenerator } from '../domain/interfaces/IIdGenerator';
 import type { ILogger } from '../domain/interfaces/ILogger';
 import type { IPasswordHasher } from '../domain/interfaces/IPasswordHasher';
 import type { IReadinessProbe } from '../domain/interfaces/IReadinessProbe';
+import type { IRefreshTokenRepository } from '../domain/interfaces/IRefreshTokenRepository';
+import type { ISecureTokenGenerator } from '../domain/interfaces/ISecureTokenGenerator';
+import type { ISpotForecastRepository } from '../domain/interfaces/ISpotForecastRepository';
+import type { ISpotReadRepository } from '../domain/interfaces/ISpotReadRepository';
+import type { ISurfSessionRepository } from '../domain/interfaces/ISurfSessionRepository';
 import type { IUserReadRepository } from '../domain/interfaces/IUserReadRepository';
 import type { IUserRepository } from '../domain/interfaces/IUserRepository';
 
+
+
+
+
 export interface IRepositories {
+  exports: IExportRepository;
+  surfSessions: ISurfSessionRepository;
+  spotForecasts: ISpotForecastRepository;
+  spotReads: ISpotReadRepository;
   users: IUserRepository;
   userReads: IUserReadRepository;
-  greetings: IGreetingRepository;
-  greetingReads: IGreetingReadRepository;
+  refreshTokens: IRefreshTokenRepository;
+  emailTokens: IEmailTokenRepository;
+}
+
+/** Auth settings from config (plain values, no I/O): session lifetime and cookie scope. */
+export interface IAuthSettings {
+  refreshTokenTtlMs: number;
+  refreshCookiePath: string;
+  cookieSecure: boolean;
 }
 
 export interface ISharedDependencies {
@@ -31,6 +55,13 @@ export interface ISharedDependencies {
   clock: IClock;
   ids: IIdGenerator;
   hasher: IPasswordHasher;
+  accessTokens: IAccessTokenService;
+  secureTokens: ISecureTokenGenerator;
+  authSettings: IAuthSettings;
+  forecastProvider: IForecastProvider;
+  /** null = no assistant configured (no API key). */
+  assistantModel: IAssistantModel | null;
+  accountMailer: IAccountMailer;
   repositories: IRepositories;
   probes: IReadinessProbe[];
 }
